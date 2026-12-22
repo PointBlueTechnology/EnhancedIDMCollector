@@ -1,6 +1,6 @@
 {
   "service-identifier": "EnhancedIDMAccountCollector",
-  "version": "4.2.1",
+  "version": "4.2.2",
   "collectorType": "ACCOUNT",
   "class": "com.pointbluetech.ida.collector.idm.entitlement.IDMEntitlementCollectionService",
   "allow-connection-test": true,
@@ -171,6 +171,25 @@
       "data-type": "numeric",
       "required": true,
       "default-value": 60
+    },
+    {
+      "data_source_connection_parm": false,
+      "name": "require-status",
+      "display-name": "Require driver status",
+      "description": "Fail the collection if the driver's response has no status, because the results may be incomplete.  Select 'No' only if this driver never returns a status.",
+      "data-type": "numeric",
+      "default-value": 1,
+      "required": false,
+      "options": [
+        {
+          "value": 1,
+          "display-name": "Yes"
+        },
+        {
+          "value": 0,
+          "display-name": "No"
+        }
+      ]
     }
   ],
   "ecma-scripts": [],

@@ -57,8 +57,16 @@ public class ResultParser {
      * @param result the raw XML result string to parse
      * @param params service parameters providing context (e.g. entitlement name, IDM account ID,
      *               and the attribute used for association handling)
+     * <p>
+     * A response is only accepted as complete if it says so. A driver policy can
+     * veto an error {@code <status>} and leave the instances that preceded it, which
+     * is otherwise indistinguishable from success, so a response with no status is
+     * rejected unless {@link ServiceParams#isStatusRequired()} is off. A page that
+     * carries a {@code <query-token>} is exempt: the driver has said more follows.
+     *
      * @return a {@link JSONArray} representing the parsed instances and their attributes
-     * @throws DaaSException if an error occurs during parsing
+     * @throws DaaSException if an error occurs during parsing, the driver reports a
+     *                       non-success status, or a required status is missing
      */
     public  JSONArray parse(String result, ServiceParams params) throws DaaSException {
         try {
@@ -78,6 +86,12 @@ public class ResultParser {
             handler.setAttributeForAssociation(params.getAttributeForAssociation());
             saxParser.parse(is, handler);
             this.queryToken = handler.getQueryToken();
+            if (params.isStatusRequired() && !handler.hasStatus() && queryToken == null) {
+                throw new SAXException("Driver response has no <status>, so the results may be incomplete"
+                        + " (discarding " + handler.getResultArray().length() + " instances). A driver policy"
+                        + " may be removing an error status; check the driver trace. If this driver never"
+                        + " returns a status, turn off \"Require driver status\" on the collector.");
+            }
             return handler.getResultArray();
         } catch (Exception e) {
             e.printStackTrace();
@@ -85,8 +99,12 @@ public class ResultParser {
             for (StackTraceElement st : sta) {
                 LOGGER.error(st.toString());
             }
-            LOGGER.error("Error parsing result", e.getMessage());
-            throw new DaaSException("Error parsing result", e);
+            // Carry the reason in the message itself: DaaSException does not expose
+            // the cause passed here, so IG would otherwise only ever show
+            // "Error parsing result" and hide the driver's own error text.
+            String message = "Error parsing result: " + e.getMessage();
+            LOGGER.error(message);
+            throw new DaaSException(message, e);
         }
 
     }
@@ -119,6 +137,7 @@ public class ResultParser {
         String attrName;
         private String entitlementDn;
         private String status;
+        private boolean statusSeen = false;
         private String queryToken;
 
         //StringBuilder assocValue;
@@ -150,6 +169,7 @@ public class ResultParser {
 
             if(qName.equalsIgnoreCase("status")) {
 
+                statusSeen = true;
                 status = attributes.getValue("level");
                 elementValue = new StringBuilder();
 
@@ -217,7 +237,10 @@ public class ResultParser {
 
             if(qName.equalsIgnoreCase("status")) {
              if(status != null && !status.equalsIgnoreCase("success")){
-                 throw new SAXException("Status: "+ status + " Message:  " + elementValue.toString());
+                 // The driver can return instances and then fail part way through, so
+                 // anything collected so far is incomplete and must not be returned.
+                 throw new SAXException("Status: "+ status + " Message:  " + elementValue.toString()
+                         + " (discarding " + resultArray.length() + " instances received before the status)");
                 }
             }
 
@@ -245,6 +268,11 @@ public class ResultParser {
 
         public String getQueryToken() {
             return queryToken;
+        }
+
+        /** @return whether the response contained any {@code <status>} element. */
+        public boolean hasStatus() {
+            return statusSeen;
         }
 
         public void setEntitlementDn(String entitlementDn) {
