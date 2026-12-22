@@ -16,6 +16,7 @@
 
 package com.pointbluetech.ida.collector.idm.entitlement.offline;
 
+import com.netiq.daas.common.DaaSException;
 import com.pointbluetech.ida.collector.idm.entitlement.Collector;
 import com.pointbluetech.ida.collector.idm.entitlement.DirXMLClient;
 import com.pointbluetech.ida.collector.idm.entitlement.ResultParser;
@@ -80,10 +81,53 @@ public class QueryExPagingTest {
 
         String complete = "<nds><output>"
                 + "<instance class-name=\"user\" src-dn=\"u1\"><association>A1</association></instance>"
-                + "</output></nds>";
+                + "<status level=\"success\" event-id=\"IG:query\"/></output></nds>";
         ResultParser p2 = new ResultParser();
         p2.parse(complete, sp);
         check("no <query-token> yields null (collection complete)", p2.getQueryToken() == null);
+
+        // --- partial results: instances followed by a driver error -----------
+        // The AD driver returns the instances it read before failing, then an
+        // error status, all in one document. That must fail the collection.
+        String driverError = "Invalid Range Attribute Format. '' Offending attributeName 'supportedSASLMechanisms'";
+        String partial = "<nds><output>"
+                + "<instance class-name=\"group\" src-dn=\"g1\"><association>A1</association></instance>"
+                + "<status level=\"error\" type=\"driver-general\" text1=\"parse\" event-id=\"IG:query\">"
+                + driverError + "</status></output></nds>";
+        String failure = null;
+        try {
+            new ResultParser().parse(partial, sp);
+        } catch (DaaSException e) {
+            failure = String.valueOf(e.getLocalizedMessage());
+        }
+        check("instances followed by an error status fail the collection", failure != null);
+        check("failure carries the driver's error text", failure != null && failure.contains(driverError));
+
+        // --- missing status: a driver policy vetoed the error status ---------
+        String noStatus = "<nds><output>"
+                + "<instance class-name=\"group\" src-dn=\"g1\"><association>A1</association></instance>"
+                + "</output></nds>";
+        failure = null;
+        try {
+            new ResultParser().parse(noStatus, sp);
+        } catch (DaaSException e) {
+            failure = String.valueOf(e.getLocalizedMessage());
+        }
+        check("response with no status fails the collection",
+                failure != null && failure.contains("no <status>"));
+
+        failure = null;
+        try {
+            new ResultParser().parse("<nds><output/></nds>", sp);
+        } catch (DaaSException e) {
+            failure = String.valueOf(e.getLocalizedMessage());
+        }
+        check("empty response with no status fails the collection", failure != null);
+
+        check("require-status=0 accepts a response with no status",
+                new ResultParser().parse(noStatus, serviceParams("0")).length() == 1);
+        check("require-status=1 is the explicit form of the default",
+                serviceParams("1").isStatusRequired() && sp.isStatusRequired());
 
         // --- driver capability detection (auto mode) -----------------------
         String idSupported = "<nds><output>"
@@ -110,6 +154,10 @@ public class QueryExPagingTest {
 
     /** Minimal valid ServiceParams (DaaS service-parms name/value/data-type array). */
     private static ServiceParams serviceParams() throws Exception {
+        return serviceParams(null);
+    }
+
+    private static ServiceParams serviceParams(String requireStatus) throws Exception {
         JSONArray parms = new JSONArray();
         String[][] kv = {
                 {"dxml-search-class", "user"},
@@ -123,6 +171,13 @@ public class QueryExPagingTest {
             pv.put("name", pair[0]);
             pv.put("value", pair[1]);
             pv.put("data-type", "string");
+            parms.put(pv);
+        }
+        if (requireStatus != null) {
+            JSONObject pv = new JSONObject();
+            pv.put("name", "require-status");
+            pv.put("value", requireStatus);
+            pv.put("data-type", "numeric");
             parms.put(pv);
         }
         JSONObject cfg = new JSONObject();

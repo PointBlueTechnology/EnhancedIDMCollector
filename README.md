@@ -43,6 +43,14 @@ This collector does NOT use the `entitlementDn` in any other way and the entitle
 If you enter only a search class, a basic DirXML query that includes no [`read-attr`](https://www.netiq.com/documentation/identity-manager-developer/dtd-documentation/ndsdtd/read-attr.html) or [`search-attr`](https://www.netiq.com/documentation/identity-manager-developer/dtd-documentation/ndsdtd/search-attr.html) is generated. You will get back whatever your driver shim returns by default.
 If you enter a custom query, that query will be used.  Once again, this collector does not try to use any of the entitlement configuration from eDirectory when generating queries. This is intentional.
 
+#### Incomplete results
+
+A collection fails, rather than returning partial data, if the driver's response contains a `<status>` with any level other than `success`, or contains no `<status>` at all.
+
+The missing-status check exists because a driver policy can remove an error status and leave the instances that came before it. For example, an input transform that runs `<do-veto/>` on error statuses makes a failed query look like a successful one. If you see "Driver response has no `<status>`", check the driver's Input Transformation policies and exclude the collector's queries (`event-id="IG:query"`) from that handling.
+
+If a driver never returns a status, set **Require driver status** to **No** in the collector (`require-status`, on by default). Error statuses still fail the collection. Collectors created from an older template use the default; import the updated template to get the setting.
+
 The stock entitlement collector transforms the eDirectory GUID to a hex string. This collector does not do that. The GUID is returned as a Base64 encoded byte array. This is intentional. You can perform the transformation in the collector mapping using the following JavaScript code:
 
 ```js

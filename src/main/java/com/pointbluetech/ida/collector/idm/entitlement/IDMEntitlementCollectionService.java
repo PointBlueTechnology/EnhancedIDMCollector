@@ -194,7 +194,7 @@ public class IDMEntitlementCollectionService implements IDaaSService, IDataSourc
 
         try
         {
-            LOGGER.info("Setting config data for IDMEntitlementCollectionService version 4.5.2.0");
+            LOGGER.info("Setting config data for IDMEntitlementCollectionService version 4.5.3.0");
             serviceParams = new ServiceParams(configData);
 
         }
