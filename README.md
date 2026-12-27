@@ -29,16 +29,45 @@ See the example at [examples/Active Directory](examples/Active%20Directory) for 
 The full collection process is shown in the following diagram:
 ![Process Flow](ProcessFlow.png)
 
-Currently, the driver needs to explicitly return an `id` attribute if you want to use the OOTB mappings provided by the stock entitlement fulfillment target. You will need to add this attribute via policy if your driver shim does not return it.
+### What the collector returns
 
-In addition to any attributes returned by the driver, this collector will add `association`, `class`, and `entitlementDn` to the returned JSON objects.
-The `id2` is the `src-dn` attribute of the instance. The `entitlementDn` is the dn configured in IG. This is returned because the stock fulfillment code depends on it.
-The `class` is the object class of the returned instance element. Note that you may need to update to the latest version of the Account Collector template.
+Each `<instance>` in the driver's query response becomes one JSON object:
 
-Fulfillment for Account provisioning requires an "IDM Account ID" attribute. This a static value that is used as the path portion of the DirXML-Entitlement DN. this value is used as the path portion of the DirXML-EntitlementRef value for account entitlements.
-For example, Active Directory uses the domain name. You can now configure a value for this attribute in Account Collector template. This value will be returned in the JSON as "idmAccountID". Feel free to map any other attribute to this value if you need to for you specific driver.
+* Each `<attr attr-name="X">` becomes the key `X`. All values are strings, whatever their type in the driver's response (binary values arrive as the Base64 text the driver sent).
+* **One value or several.** An attribute with one value comes back as a string. An attribute with more than one value comes back as an array of strings. The same attribute can be a string on one object and an array on the next, so a mapping script for an attribute that can hold several values has to handle both.
+* **Group members.** For the attribute named in **IDM attribute for association** on the permission collector (`idm-attribute-for-association`, `Member` by default), the collector also adds each value's `association-ref` or `association`, when the driver returns one. A member then appears both as its DN and as its association (for Active Directory, the account's GUID), so it matches the account whichever one the account was collected with. Such an attribute is usually an array.
 
-This collector does NOT use the `entitlementDn` in any other way and the entitlement does not need to exist in eDirectory if you are only collecting data.
+The collector then adds these keys to every object. They replace an attribute of the same name from the driver:
+
+| Key | Value |
+|---|---|
+| `association` | The instance's `<association>` |
+| `id2` | The instance's `src-dn` |
+| `class` | The instance's `class-name` |
+| `entitlementDn` | The **Entitlement Distinguished Name** from the collector template (`entitlement_dn`) |
+| `idmAccountID` | The **IDM Account ID** from the account collector template (`idm-account-id`) |
+
+The collector doesn't add an `id`. If you map anything from `id`, the driver has to return it; add it with policy if the shim doesn't.
+
+### What fulfillment needs
+
+The IDM entitlement fulfillment grants and revokes by writing `DirXML-EntitlementRef` values for the entitlement that the account or permission came from. For that, the collected data has to carry the pieces it builds those values from. The working example in [examples/Active Directory](examples/Active%20Directory) maps them like this:
+
+| Identity Governance | Mapped from | Why |
+|---|---|---|
+| Account: Account ID (`accountId`) | `association` | identifies the account in the driver |
+| Account: Account Type (`type`) | `entitlementDn` | the account entitlement to grant |
+| Account: IDM Account ID (`idmAccountId`) | `idmAccountID`, or a fixed value such as `'iglab.com'` | the path of the account's `DirXML-EntitlementRef` |
+| Permission: Permission ID (`permissionId`) | `association` | identifies the permission in the driver |
+| Permission: Permission Type (`type`) | `entitlementDn` | the entitlement to grant |
+| Permission: Native Value for Provisioning (`provNativeValue`) | `id2` | the value written into the entitlement grant |
+| Permission: holders (`holderLink`) | `Member` | which accounts hold it |
+
+The **IDM Account ID** is a fixed value per driver, used as the path of the `DirXML-EntitlementRef` value for account entitlements; Active Directory uses the domain name. Set it in the account collector template, or map any other attribute to `idmAccountId` if your driver needs something else.
+
+For fulfillment, the entitlement named in `entitlement_dn` must exist in eDirectory and the driver must act on it, as with any IDM entitlement. For collecting alone, it doesn't need to exist (see below).
+
+This collector does NOT use the `entitlementDn` in any other way, and the entitlement does not need to exist in eDirectory if you are only collecting data.
 
 If you enter only a search class, a basic DirXML query that includes no [`read-attr`](https://www.netiq.com/documentation/identity-manager-developer/dtd-documentation/ndsdtd/read-attr.html) or [`search-attr`](https://www.netiq.com/documentation/identity-manager-developer/dtd-documentation/ndsdtd/search-attr.html) is generated. You will get back whatever your driver shim returns by default.
 If you enter a custom query, that query will be used.  Once again, this collector does not try to use any of the entitlement configuration from eDirectory when generating queries. This is intentional.
@@ -308,6 +337,13 @@ mvn -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt
 java -cp "target/classes:target/test-classes:src/test/resources:$(cat target/cp.txt)" \
   com.pointbluetech.ida.collector.idm.entitlement.offline.QueryExPagingTest
 ```
+
+#### Writing a jig
+
+There are two kinds:
+
+* **Offline** jigs need no vault. They call the collector's classes directly with saved inputs: `ResultParser.parse()` on a driver response you captured from a trace (or wrote by hand), `Collector.getQuery()` for the query documents it sends, `ServiceParams` built from a template's `service-parms`. `QueryExPagingTest` is the model: a `main()` that runs `check(name, condition)` lines, prints `PASS`/`FAIL` for each, and exits non-zero if any failed. Put fixtures under `src/test/resources` and keep real server names, certificates and logins out of them.
+* **Live** jigs extend `BaseTestJig` and run a whole collection against a real vault and driver: a collector configuration (`service-parms`) and a request as JSON fixtures, then `IDMEntitlementCollectionService.executeJSONChunkRequest()`. They read the vault login from the `IDM_AUTH_INFO` environment variable as `dn:password`; never put a login in the source.
 
 `CertificateValidationTest` checks LDAPS certificate validation without a directory: it makes throwaway
 certificates with `keytool`, runs a minimal LDAPS server, and exits non-zero if a check fails.

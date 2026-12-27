@@ -79,6 +79,15 @@ public class QueryExPagingTest {
         check("parser returns the page's instances", r1.length() == 2);
         check("parser captures the <query-token>", "PAGE-TOKEN-42".equals(p1.getQueryToken()));
 
+        String oneUnassociated = "<nds><output>"
+                + "<instance class-name=\"user\" src-dn=\"u1\"><association>A1</association></instance>"
+                + "<instance class-name=\"user\" src-dn=\"u2\"></instance>"
+                + "<status level=\"success\"/></output></nds>";
+        JSONArray r3 = new ResultParser().parse(oneUnassociated, sp);
+        check("an instance without <association> does not get the previous one's",
+                "A1".equals(r3.getJSONObject(0).optString("association"))
+                        && !r3.getJSONObject(1).has("association"));
+
         String complete = "<nds><output>"
                 + "<instance class-name=\"user\" src-dn=\"u1\"><association>A1</association></instance>"
                 + "<status level=\"success\" event-id=\"IG:query\"/></output></nds>";
