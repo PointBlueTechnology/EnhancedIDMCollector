@@ -144,6 +144,8 @@ public class ResultParser {
         public void startElement(String uri, String localName, String qName, Attributes attributes) throws SAXException {
             if(qName.equalsIgnoreCase("instance")) {
                 instance = new JSONObject();
+                // Reset per instance, or one without an <association> would get the previous one's.
+                association = null;
                 id2 = attributes.getValue("src-dn");
                 className = attributes.getValue("class-name");
             }
