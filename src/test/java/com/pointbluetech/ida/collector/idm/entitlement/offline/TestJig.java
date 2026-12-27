@@ -35,13 +35,13 @@ public class TestJig extends BaseTestJig {
             IDMEntitlementCollectionService service = createService();
 
             JSONObject configData = getJSONDoc("/com/pointbluetech/ida/collector/idm/entitlement/offline/testjig-config.json");
-            String authInfo = "cn=admin,ou=sa,o=system:dittibop";
+            String authInfo = authInfo();
 
             //TODO: try it without this
             service.setConfigData("traceFileName", 3, "instanceID", configData);
             JSONObject request = getJSONDoc("/com/pointbluetech/ida/collector/idm/entitlement/offline/testjig-request.json");
             request.put(CommonImpl.DAAS_AUTH_ATTR, authInfo);
-            service.serviceTest("cn=admin,ou=sa,o=system:dittibop");
+            service.serviceTest(authInfo());
        // System.out.println(serviceParams.toString());
 
 

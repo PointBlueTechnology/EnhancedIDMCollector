@@ -35,5 +35,5 @@
   ],
   "serviceName": "EEProfileFulfillmentTemplate-24-50-bdad1168a8874d27976fa7a1076ab879",
   "viewName": "fulfillment-configuration",
-  "DAAS_AUTH_INFO": "cn=admin,ou=sa,o=system:dittibop"
+  "DAAS_AUTH_INFO": "cn=admin,ou=sa,o=system:PASSWORD"
 }
