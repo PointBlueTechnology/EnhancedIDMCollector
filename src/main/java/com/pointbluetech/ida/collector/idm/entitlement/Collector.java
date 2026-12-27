@@ -24,6 +24,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.naming.NamingException;
+import javax.net.ssl.SSLSocketFactory;
+import java.security.GeneralSecurityException;
 import javax.naming.ldap.InitialLdapContext;
 import javax.naming.ldap.LdapContext;
 import java.nio.charset.StandardCharsets;
@@ -164,7 +166,8 @@ public class Collector {
         if (udClient == null)
         {
             myLdapCTX = getLdapCtx(m_serviceParams.getHost(), m_user, m_password, true,
-                    m_serviceParams.getPort(), m_serviceParams.getTrustAllCerts());
+                    m_serviceParams.getPort(), m_serviceParams.getTrustAllCerts(),
+                    m_serviceParams.getServerCertificate());
             udClient = new DirXMLClient(myLdapCTX, m_serviceParams.getDriverName(),
                     m_serviceParams.getReadTimeout());
         }
@@ -291,7 +294,8 @@ public class Collector {
 
         try{
             LOGGER.debug("Testing connection");
-            LdapContext myLdapCTX = getLdapCtx(m_serviceParams.getHost(), m_user, m_password, true, m_serviceParams.getPort(), m_serviceParams.getTrustAllCerts());
+            LdapContext myLdapCTX = getLdapCtx(m_serviceParams.getHost(), m_user, m_password, true, m_serviceParams.getPort(), m_serviceParams.getTrustAllCerts(),
+                    m_serviceParams.getServerCertificate());
             LOGGER.debug("Got LDAP Context");
 
             DirXMLClient udClient = new DirXMLClient(myLdapCTX, m_serviceParams.getDriverName(), m_serviceParams.getReadTimeout());
@@ -418,7 +422,20 @@ public class Collector {
      */
     public static LdapContext getLdapCtx(String ldapHost, String loginDN, String pwd,
                                          boolean ssl, int ldapPort, boolean trustAllCerts) throws DaaSException {
+        return getLdapCtx(ldapHost, loginDN, pwd, ssl, ldapPort, trustAllCerts, null);
+    }
+
+    /**
+     * As {@link #getLdapCtx(String, String, String, boolean, int, boolean)}, and when
+     * {@code trustAllCerts} is false the LDAPS certificate is validated, with its host
+     * name: against {@code serverCertificate} when it is set (PEM or Base64, the
+     * server's certificate or its CA), otherwise against the Java trust store.
+     */
+    public static LdapContext getLdapCtx(String ldapHost, String loginDN, String pwd,
+                                         boolean ssl, int ldapPort, boolean trustAllCerts,
+                                         String serverCertificate) throws DaaSException {
         LdapContext ldapCtx;
+        boolean pinned = false;
 
         LOGGER.debug("Getting LdapCtx: "+ldapHost+" "+loginDN+" "+ldapPort+" "+ssl+" "+trustAllCerts);
 
@@ -433,6 +450,24 @@ public class Collector {
                 if (trustAllCerts) {
                     env.put("java.naming.ldap.factory.socket",
                             "com.pointbluetech.ida.collector.idm.entitlement.JndiSocketFactory");
+                } else {
+                    SSLSocketFactory trusted;
+                    try {
+                        trusted = CertificateTrust.socketFactory(serverCertificate);
+                    } catch (GeneralSecurityException e) {
+                        LOGGER.error("Cannot read the Server Certificate", e);
+                        throw new DaaSException("Cannot read the Server Certificate: " + e.getMessage());
+                    }
+                    if (trusted != null) {
+                        env.put("java.naming.ldap.factory.socket", ValidatingSocketFactory.class.getName());
+                        ValidatingSocketFactory.use(trusted);
+                        pinned = true;
+                        LOGGER.debug("Validating the LDAPS certificate against the Server Certificate");
+                    } else {
+                        LOGGER.debug("Validating the LDAPS certificate against the Java trust store");
+                    }
+                    // JndiSocketFactory gives up connecting after 5 seconds; keep that.
+                    env.put("com.sun.jndi.ldap.connect.timeout", "5000");
                 }
             }
             LOGGER.debug("Setting up environment");
@@ -448,14 +483,43 @@ public class Collector {
             // Construct an LdapContext object.
             ldapCtx = new InitialLdapContext(env, null);
         } catch (NamingException e) {
+            if (!trustAllCerts && isCertificateFailure(e)) {
+                LOGGER.error("The LDAPS certificate of " + ldapHost + " did not validate", e);
+                throw new DaaSException("The LDAPS certificate of " + ldapHost + " did not validate"
+                        + (serverCertificate == null || serverCertificate.trim().isEmpty()
+                            ? " against the Java trust store" : " against the Server Certificate")
+                        + " (or does not name " + ldapHost + "): " + rootMessage(e));
+            }
             System.out.println("Error getting LdapCtx:  ");
             e.printStackTrace();
             LOGGER.error("Error getting LdapCtx:  ", e);
             throw new DaaSException("Error getting LdapCtx:  " + e.getLocalizedMessage());
+        } finally {
+            if (pinned) {
+                ValidatingSocketFactory.use(null);
+            }
         }
         LOGGER.debug("Got LdapCtx");
 
         return ldapCtx;
     }
 
+
+    private static boolean isCertificateFailure(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof javax.net.ssl.SSLHandshakeException
+                    || t instanceof java.security.cert.CertificateException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String rootMessage(Throwable e) {
+        Throwable last = e;
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            last = t;
+        }
+        return last.getMessage();
+    }
 }

@@ -84,7 +84,8 @@ public class DxFulfilmentService implements IDaaSService, IFulfillmentService {
         {
             parseAuthInfo(request.optString("DAAS_AUTH_INFO"));
             LOGGER.debug("Before getting LDAP context");
-            LdapContext ldapContext = Collector.getLdapCtx(config.getHost(), loginDN, loginPWD, true, config.getPort(), true);
+            LdapContext ldapContext = Collector.getLdapCtx(config.getHost(), loginDN, loginPWD, true, config.getPort(),
+                    !config.isValidateCertificate(), config.getSecurityCertificate());
             LOGGER.debug("After getting LDAP context");
             DirXMLClient dirXMLClient = new DirXMLClient(ldapContext, config.getDriverDN(), 1);
             LOGGER.debug("After creating DirXMLClient");

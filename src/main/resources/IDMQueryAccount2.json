@@ -91,13 +91,32 @@
       "data_source_connection_parm": false,
       "name": "security-certificate",
       "display-name": "Server Certificate",
-      "description": "Base-64 encoded certificate from target IDM Identity Vault Server",
+      "description": "Base-64 or PEM certificate of the Identity Vault's LDAPS server, or of the CA that issued it. Used only when 'Validate server certificate' is Yes; empty then means the Java trust store of the Cloud Bridge Agent.",
       "data-type": "string",
       "required": false,
       "certificate-parm": true,
       "conn-parms": "[\"server\",\"port\"]",
       "default-value": ""
     },
+    {
+      "data_source_connection_parm": false,
+      "name": "validate-certificate",
+      "display-name": "Validate server certificate",
+      "description": "Check who issued the Identity Vault LDAPS certificate. No (the default) accepts any issuer, as earlier releases did. Yes accepts only the Server Certificate (the server's own or its CA), or the Java trust store when that is empty. Either way the certificate must name the server.",
+      "data-type": "numeric",
+      "default-value": 0,
+      "required": false,
+      "options": [
+        {
+          "value": 0,
+          "display-name": "No"
+        },
+        {
+          "value": 1,
+          "display-name": "Yes"
+        }
+      ]
+  },
     {
       "data_source_connection_parm": false,
       "name": "entitlement_dn",
