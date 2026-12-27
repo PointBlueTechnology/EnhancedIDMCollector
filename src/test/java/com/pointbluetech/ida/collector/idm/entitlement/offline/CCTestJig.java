@@ -37,9 +37,9 @@ public class CCTestJig extends BaseTestJig {
             service.setConfigData("traceFileName", 3, "instanceID", serviceParams);
             JSONObject request = getJSONDoc("/com/pointbluetech/ida/collector/idm/entitlement/offline/cc-request.json");
 
-            String authInfo = "cn=admin,ou=sa,o=system:am1c@1n53cu435t@g3";
+            String authInfo = authInfo();
             request.put(CommonImpl.DAAS_AUTH_ATTR, authInfo);
-            service.serviceTest("cn=admin,ou=sa,o=system:am1c@1n53cu435t@g3");
+            service.serviceTest(authInfo());
 
             executeRequest(service, request, 100);
         } catch (Exception e) {

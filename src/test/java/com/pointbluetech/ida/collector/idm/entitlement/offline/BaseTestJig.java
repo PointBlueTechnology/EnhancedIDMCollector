@@ -54,6 +54,18 @@ public abstract class BaseTestJig {
     public abstract void run();
 
     /**
+     * The vault login for live jigs, as "dn:password", from the IDM_AUTH_INFO
+     * environment variable. Never put a real login in the source.
+     */
+    protected static String authInfo() {
+        String auth = System.getenv("IDM_AUTH_INFO");
+        if (auth == null || auth.indexOf(':') < 0) {
+            throw new IllegalStateException("Set IDM_AUTH_INFO to the vault login as dn:password");
+        }
+        return auth;
+    }
+
+    /**
      * Loads a JSON document from a resource path.
      * 
      * @param path The resource path to the JSON document

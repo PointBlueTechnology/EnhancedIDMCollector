@@ -87,7 +87,7 @@ DxFulfilmentService dxFulfilmentService = new DxFulfilmentService();
                 "  ],\n" +
                 "  \"serviceName\": \"EEProfileFulfillmentTemplate-24-50-bdad1168a8874d27976fa7a1076ab879\",\n" +
                 "  \"viewName\": \"fulfillment-configuration\",\n" +
-                "  \"DAAS_AUTH_INFO\": \"cn=admin,ou=sa,o=system:dittibop\"\n" +
+                "  \"DAAS_AUTH_INFO\": \"cn=admin,ou=sa,o=system:PASSWORD\"\n" +
                 "}";
 
         String requestString2 ="{\n" +
@@ -138,7 +138,7 @@ DxFulfilmentService dxFulfilmentService = new DxFulfilmentService();
                 "  ],\n" +
                 "  \"serviceName\": \"EEProfileFulfillmentTemplate-24-50-bdad1168a8874d27976fa7a1076ab879\",\n" +
                 "  \"viewName\": \"fulfillment-configuration\",\n" +
-                "  \"DAAS_AUTH_INFO\": \"cn=admin,ou=sa,o=system:dittibop\"\n" +
+                "  \"DAAS_AUTH_INFO\": \"cn=admin,ou=sa,o=system:PASSWORD\"\n" +
                 "}";
 
        String requestString3 ="{\n" +
@@ -189,7 +189,7 @@ DxFulfilmentService dxFulfilmentService = new DxFulfilmentService();
                 "  ],\n" +
                 "  \"serviceName\": \"EEProfileFulfillmentTemplate2-30-59-216a377b5d6a421da629d7052a976619\",\n" +
                 "  \"viewName\": \"fulfillment-configuration\",\n" +
-                "  \"DAAS_AUTH_INFO\": \"cn=admin,ou=sa,o=system:dittibop\"\n" +
+                "  \"DAAS_AUTH_INFO\": \"cn=admin,ou=sa,o=system:PASSWORD\"\n" +
                 "}";
 
 
