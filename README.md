@@ -102,7 +102,17 @@ function guidToString(guid) {
 outputValue = guidToString(inputValue);
 ```
 
-This release requires LDAPS and does not validate the LDAP server certificate by default.
+#### LDAPS certificate validation
+
+The collector and the fulfillment target connect to the Identity Vault over LDAPS. By default they accept a certificate from any issuer, as earlier releases did. Java still checks that the certificate names the server you entered, so use a name (or address) that is in the certificate.
+
+To check the issuer too, set **Validate server certificate** to **Yes** in the template (`validate-certificate`). What's trusted then depends on **Server Certificate** (`security-certificate`):
+
+* **Filled in:** only that certificate is trusted: the server's own certificate, or the CA that issued it (for eDirectory, usually the tree's Organizational CA), as PEM or Base64. Either works, including the one-line form Identity Governance saves.
+* **Empty:** the Java trust store of the Cloud Bridge Agent is used. A tree's own CA is not in it unless you added it.
+
+If validation fails, the connection test and the collection say "The LDAPS certificate of _server_ did not validate" with the reason. Templates imported before 4.6.0.0 don't have the setting and keep the default; import the updated templates to get it.
+
 
 ## Build instructions
 
@@ -298,6 +308,9 @@ mvn -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt
 java -cp "target/classes:target/test-classes:src/test/resources:$(cat target/cp.txt)" \
   com.pointbluetech.ida.collector.idm.entitlement.offline.QueryExPagingTest
 ```
+
+`CertificateValidationTest` checks LDAPS certificate validation without a directory: it makes throwaway
+certificates with `keytool`, runs a minimal LDAPS server, and exits non-zero if a check fails.
 
 ### Importing into an IDE
 

@@ -26,6 +26,7 @@ public class Config {
     private String driverDN;
     private String securityCertificate;
     private String treeName;
+    private boolean validateCertificate = false;
 
 
     public Config(JSONObject jsonObject) throws DaaSException {
@@ -52,8 +53,13 @@ public class Config {
                     case "treeName":
                         treeName = value;
                         break;
+                    case "security-certificate":   // the template's name
                     case "securityCertificate":
                         securityCertificate = value;
+                        break;
+                    case "validate-certificate":
+                        String v = value.trim().toLowerCase();
+                        validateCertificate = v.equals("1") || v.equals("true") || v.equals("yes");
                         break;
                     default:
 
@@ -81,6 +87,11 @@ public class Config {
 
     public String getSecurityCertificate() {
         return securityCertificate;
+    }
+
+    /** "Validate server certificate" in the template; off (trust any certificate) by default. */
+    public boolean isValidateCertificate() {
+        return validateCertificate;
     }
 
     public String getTreeName() {

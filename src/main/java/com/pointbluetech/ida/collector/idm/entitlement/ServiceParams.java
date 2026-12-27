@@ -40,6 +40,7 @@ public class ServiceParams {
     private static final String ENT_NAME = "entitlement_dn";
 
     public static final String CERTIFICATE_PARAM = "security-certificate";
+    public static final String VALIDATE_CERTIFICATE = "validate-certificate";
     public static final String CUSTOM_QUERY = "custom-query";
     public static final String IDENTITY_MANAGER_ACCOUNT_ID = "idm-account-id";
     public static final String ATTRIBUTE_FOR_ASSOCIATION = "idm-attribute-for-association";
@@ -72,6 +73,8 @@ public class ServiceParams {
     //public boolean accountCollection = false;
 
     public boolean trustAllCerts = true;
+
+    private boolean validateCertificate = false;
 
     public String serverCertificate;
 
@@ -118,7 +121,12 @@ public class ServiceParams {
         LOGGER.debug("port: " + port);
         this.setEntitlementName(CommonImpl.validateServiceParamString(jsonRequest, ENT_NAME));
         LOGGER.debug("entitlementName: " + entitlementName);
-        this.trustAllCerts = CommonImpl.getServiceParamBoolean(jsonRequest, "trust-all-certs", true);
+        // Certificate validation is opt-in: "Validate server certificate" (1/0, off by
+        // default) in the template. Off keeps trusting any certificate, as before.
+        this.validateCertificate = CommonImpl.getServiceParamInt(jsonRequest, VALIDATE_CERTIFICATE, 0).intValue() != 0;
+        LOGGER.debug("validateCertificate: " + validateCertificate);
+        this.trustAllCerts = !validateCertificate
+                && CommonImpl.getServiceParamBoolean(jsonRequest, "trust-all-certs", true);
         LOGGER.debug("trustAllCerts: " + trustAllCerts);
         this.serverCertificate = CommonImpl.getServiceParamString(jsonRequest, CERTIFICATE_PARAM, null);
         LOGGER.debug("serverCertificate: " + serverCertificate);
@@ -191,6 +199,10 @@ public class ServiceParams {
 
     public String getDriverName() {
         return driverName;
+    }
+
+    public boolean getValidateCertificate() {
+        return validateCertificate;
     }
 
     public boolean getTrustAllCerts() {
